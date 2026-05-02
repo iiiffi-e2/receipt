@@ -254,11 +254,6 @@ on public.profiles for select
 to authenticated
 using (id = auth.uid());
 
-create policy "Users insert own profile"
-on public.profiles for insert
-to authenticated
-with check (id = auth.uid());
-
 create policy "Users update own profile"
 on public.profiles for update
 to authenticated
