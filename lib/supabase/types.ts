@@ -209,6 +209,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: unknown;
       };
+      prevent_friendship_participant_changes: {
+        Args: Record<PropertyKey, never>;
+        Returns: unknown;
+      };
     };
     Enums: {
       frequency_type: "daily" | "weekly" | "custom";

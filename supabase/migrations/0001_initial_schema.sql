@@ -115,6 +115,19 @@ begin
 end;
 $$;
 
+create or replace function public.prevent_friendship_participant_changes()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.requester_id <> old.requester_id or new.recipient_id <> old.recipient_id then
+    raise exception 'Friendship participants cannot be changed';
+  end if;
+
+  return new;
+end;
+$$;
+
 create trigger enforce_three_active_receipts_insert
 before insert on public.receipts
 for each row execute function public.enforce_three_active_receipts();
@@ -122,6 +135,10 @@ for each row execute function public.enforce_three_active_receipts();
 create trigger enforce_three_active_receipts_update
 before update of status, user_id on public.receipts
 for each row execute function public.enforce_three_active_receipts();
+
+create trigger prevent_friendship_participant_changes
+before update of requester_id, recipient_id on public.friendships
+for each row execute function public.prevent_friendship_participant_changes();
 
 alter table public.profiles enable row level security;
 alter table public.receipts enable row level security;
@@ -241,14 +258,65 @@ with check (
     from public.receipts r
     where r.id = feed_events.receipt_id
       and r.user_id = auth.uid()
+      and (
+        (feed_events.visibility = 'public' and r.visibility = 'public')
+        or (feed_events.visibility = 'friends' and r.visibility in ('friends', 'public'))
+      )
   )
 );
 
-create policy "Users manage own friendships"
-on public.friendships for all
+create policy "Participants read own friendships"
+on public.friendships for select
 to authenticated
-using (requester_id = auth.uid() or recipient_id = auth.uid())
-with check (requester_id = auth.uid() or recipient_id = auth.uid());
+using (requester_id = auth.uid() or recipient_id = auth.uid());
+
+create policy "Requesters create pending friendships"
+on public.friendships for insert
+to authenticated
+with check (
+  requester_id = auth.uid()
+  and status = 'pending'
+);
+
+create policy "Recipients respond to pending friendships"
+on public.friendships for update
+to authenticated
+using (
+  recipient_id = auth.uid()
+  and status = 'pending'
+)
+with check (
+  recipient_id = auth.uid()
+  and status in ('accepted', 'blocked')
+);
+
+create policy "Participants block friendships"
+on public.friendships for update
+to authenticated
+using (
+  (requester_id = auth.uid() or recipient_id = auth.uid())
+  and status in ('pending', 'accepted')
+)
+with check (
+  (requester_id = auth.uid() or recipient_id = auth.uid())
+  and status = 'blocked'
+);
+
+create policy "Requesters cancel pending friendships"
+on public.friendships for delete
+to authenticated
+using (
+  requester_id = auth.uid()
+  and status = 'pending'
+);
+
+create policy "Participants delete accepted or blocked friendships"
+on public.friendships for delete
+to authenticated
+using (
+  (requester_id = auth.uid() or recipient_id = auth.uid())
+  and status in ('accepted', 'blocked')
+);
 
 create policy "Users read visible respects"
 on public.feed_event_respects for select
