@@ -237,6 +237,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: unknown;
       };
+      prevent_receipt_log_ledger_changes: {
+        Args: Record<PropertyKey, never>;
+        Returns: unknown;
+      };
       find_profile_by_email: {
         Args: { search_email: string };
         Returns: {

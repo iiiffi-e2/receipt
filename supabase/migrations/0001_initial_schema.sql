@@ -26,6 +26,9 @@ create table public.public_profiles (
   member_number integer not null unique
 );
 
+create unique index profiles_email_lower_unique
+  on public.profiles (lower(email));
+
 create table public.receipts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -185,6 +188,28 @@ begin
 end;
 $$;
 
+create or replace function public.prevent_receipt_log_ledger_changes()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if old.log_date < current_date then
+    raise exception 'Past receipt logs cannot be edited';
+  end if;
+
+  if new.receipt_id is distinct from old.receipt_id
+    or new.user_id is distinct from old.user_id
+    or new.log_date is distinct from old.log_date
+    or new.status is distinct from old.status
+  then
+    raise exception 'Receipt log ledger fields cannot be changed';
+  end if;
+
+  return new;
+end;
+$$;
+
 create or replace function public.find_profile_by_email(search_email text)
 returns table (
   id uuid,
@@ -252,6 +277,10 @@ create trigger sync_public_profile
 after insert or update of name, avatar_url on public.profiles
 for each row execute function public.sync_public_profile();
 
+create trigger prevent_receipt_log_ledger_changes
+before update on public.receipt_logs
+for each row execute function public.prevent_receipt_log_ledger_changes();
+
 alter table public.profiles enable row level security;
 alter table public.public_profiles enable row level security;
 alter table public.receipts enable row level security;
@@ -270,6 +299,7 @@ revoke all on function public.find_profile_by_email(text) from public;
 grant execute on function public.find_profile_by_email(text) to authenticated;
 revoke all on function public.handle_new_user() from public;
 revoke all on function public.sync_public_profile() from public;
+revoke all on function public.prevent_receipt_log_ledger_changes() from public;
 
 create policy "Users read own profile"
 on public.profiles for select
@@ -345,9 +375,10 @@ with check (
 create policy "Receipt log owners update own logs"
 on public.receipt_logs for update
 to authenticated
-using (user_id = auth.uid())
+using (user_id = auth.uid() and log_date = current_date)
 with check (
   user_id = auth.uid()
+  and log_date = current_date
   and exists (
     select 1
     from public.receipts r
