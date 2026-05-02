@@ -95,7 +95,9 @@ create table public.feed_event_respects (
   unique (feed_event_id, user_id)
 );
 
-create view public.public_profiles as
+create view public.public_profiles
+with (security_invoker = true)
+as
 select
   id,
   name,
@@ -103,10 +105,11 @@ select
   member_number
 from public.profiles;
 
+-- VOLATILE ensures multi-row inserts/reactivations see rows already processed in the same statement.
 create or replace function public.active_receipt_count(target_user_id uuid)
 returns integer
 language sql
-stable
+volatile
 set search_path = public
 as $$
   select count(*)::integer
@@ -146,6 +149,20 @@ as $$
 begin
   if new.requester_id <> old.requester_id or new.recipient_id <> old.recipient_id then
     raise exception 'Friendship participants cannot be changed';
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.prevent_profile_email_changes()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.email is distinct from old.email then
+    raise exception 'Profile email is managed by Supabase Auth';
   end if;
 
   return new;
@@ -207,6 +224,10 @@ create trigger prevent_friendship_participant_changes
 before update of requester_id, recipient_id on public.friendships
 for each row execute function public.prevent_friendship_participant_changes();
 
+create trigger prevent_profile_email_changes
+before update of email on public.profiles
+for each row execute function public.prevent_profile_email_changes();
+
 create trigger on_auth_user_created
 after insert on auth.users
 for each row execute function public.handle_new_user();
@@ -223,6 +244,7 @@ grant select on public.public_profiles to authenticated;
 revoke all on function public.active_receipt_count(uuid) from public;
 revoke all on function public.enforce_three_active_receipts() from public;
 revoke all on function public.prevent_friendship_participant_changes() from public;
+revoke all on function public.prevent_profile_email_changes() from public;
 revoke all on function public.find_profile_by_email(text) from public;
 grant execute on function public.find_profile_by_email(text) to authenticated;
 revoke all on function public.handle_new_user() from public;
@@ -412,7 +434,7 @@ using (
   and status = 'pending'
 );
 
-create policy "Participants delete accepted or blocked friendships"
+create policy "Participants delete accepted friendships"
 on public.friendships for delete
 to authenticated
 using (
