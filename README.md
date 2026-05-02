@@ -43,6 +43,12 @@ npx supabase start
 npx supabase db reset
 ```
 
+Database linting also requires the local Supabase Postgres instance to be running:
+
+```sh
+npx supabase db lint
+```
+
 Run verification:
 
 ```sh

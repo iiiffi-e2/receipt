@@ -64,7 +64,11 @@ create table public.feed_events (
   headline text not null,
   metadata jsonb not null default '{}'::jsonb,
   ranking_metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (
+    visibility <> 'public'
+    or event_type in ('missed', 'streak_milestone', 'streak_broken', 'weekly_summary', 'new_receipt')
+  )
 );
 
 create table public.friendships (
@@ -76,6 +80,12 @@ create table public.friendships (
   unique (requester_id, recipient_id),
   check (requester_id <> recipient_id)
 );
+
+create unique index friendships_unique_pair
+  on public.friendships (
+    least(requester_id, recipient_id),
+    greatest(requester_id, recipient_id)
+  );
 
 create table public.feed_event_respects (
   id uuid primary key default gen_random_uuid(),
@@ -97,6 +107,7 @@ create or replace function public.active_receipt_count(target_user_id uuid)
 returns integer
 language sql
 stable
+set search_path = public
 as $$
   select count(*)::integer
   from public.receipts
@@ -106,17 +117,21 @@ $$;
 create or replace function public.enforce_three_active_receipts()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   if new.status = 'active'
-    and (
-      tg_op = 'INSERT'
+  then
+    if tg_op = 'INSERT'
       or old.status <> 'active'
       or old.user_id <> new.user_id
-    )
-    and public.active_receipt_count(new.user_id) >= 3
-  then
-    raise exception 'Users can have at most 3 active receipts';
+    then
+      perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 0));
+
+      if public.active_receipt_count(new.user_id) >= 3 then
+        raise exception 'Users can have at most 3 active receipts';
+      end if;
+    end if;
   end if;
 
   return new;
@@ -126,6 +141,7 @@ $$;
 create or replace function public.prevent_friendship_participant_changes()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   if new.requester_id <> old.requester_id or new.recipient_id <> old.recipient_id then
@@ -150,8 +166,33 @@ set search_path = public
 as $$
   select p.id, p.name, p.avatar_url, p.member_number
   from public.profiles p
-  where p.email = search_email
+  where lower(p.email) = lower(search_email)
   limit 1;
+$$;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, name, email, avatar_url)
+  values (
+    new.id,
+    coalesce(
+      nullif(new.raw_user_meta_data->>'name', ''),
+      nullif(new.raw_user_meta_data->>'full_name', ''),
+      nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
+      'New member'
+    ),
+    coalesce(new.email, new.id::text || '@receipt.local'),
+    nullif(new.raw_user_meta_data->>'avatar_url', '')
+  )
+  on conflict (id) do nothing;
+
+  return new;
+end;
 $$;
 
 create trigger enforce_three_active_receipts_insert
@@ -166,6 +207,10 @@ create trigger prevent_friendship_participant_changes
 before update of requester_id, recipient_id on public.friendships
 for each row execute function public.prevent_friendship_participant_changes();
 
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_user();
+
 alter table public.profiles enable row level security;
 alter table public.receipts enable row level security;
 alter table public.receipt_logs enable row level security;
@@ -175,8 +220,12 @@ alter table public.feed_event_respects enable row level security;
 
 revoke all on public.public_profiles from public;
 grant select on public.public_profiles to authenticated;
+revoke all on function public.active_receipt_count(uuid) from public;
+revoke all on function public.enforce_three_active_receipts() from public;
+revoke all on function public.prevent_friendship_participant_changes() from public;
 revoke all on function public.find_profile_by_email(text) from public;
 grant execute on function public.find_profile_by_email(text) to authenticated;
+revoke all on function public.handle_new_user() from public;
 
 create policy "Users read own profile"
 on public.profiles for select
@@ -302,7 +351,17 @@ with check (
     where r.id = feed_events.receipt_id
       and r.user_id = auth.uid()
       and (
-        (feed_events.visibility = 'public' and r.visibility = 'public')
+        (
+          feed_events.visibility = 'public'
+          and r.visibility = 'public'
+          and feed_events.event_type in (
+            'missed',
+            'streak_milestone',
+            'streak_broken',
+            'weekly_summary',
+            'new_receipt'
+          )
+        )
         or (feed_events.visibility = 'friends' and r.visibility in ('friends', 'public'))
       )
   )
@@ -358,7 +417,7 @@ on public.friendships for delete
 to authenticated
 using (
   (requester_id = auth.uid() or recipient_id = auth.uid())
-  and status in ('accepted', 'blocked')
+  and status = 'accepted'
 );
 
 create policy "Users read visible respects"

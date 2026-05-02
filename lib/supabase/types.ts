@@ -233,6 +233,10 @@ export type Database = {
           member_number: number;
         }[];
       };
+      handle_new_user: {
+        Args: Record<PropertyKey, never>;
+        Returns: unknown;
+      };
     };
     Enums: {
       frequency_type: "daily" | "weekly" | "custom";
