@@ -19,6 +19,13 @@ create table public.profiles (
   created_at timestamptz not null default now()
 );
 
+create table public.public_profiles (
+  id uuid primary key references public.profiles(id) on delete cascade,
+  name text not null,
+  avatar_url text,
+  member_number integer not null unique
+);
+
 create table public.receipts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -95,16 +102,6 @@ create table public.feed_event_respects (
   unique (feed_event_id, user_id)
 );
 
-create view public.public_profiles
-with (security_invoker = true)
-as
-select
-  id,
-  name,
-  avatar_url,
-  member_number
-from public.profiles;
-
 -- VOLATILE ensures multi-row inserts/reactivations see rows already processed in the same statement.
 create or replace function public.active_receipt_count(target_user_id uuid)
 returns integer
@@ -164,6 +161,25 @@ begin
   if new.email is distinct from old.email then
     raise exception 'Profile email is managed by Supabase Auth';
   end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.sync_public_profile()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.public_profiles (id, name, avatar_url, member_number)
+  values (new.id, new.name, new.avatar_url, new.member_number)
+  on conflict (id) do update
+  set
+    name = excluded.name,
+    avatar_url = excluded.avatar_url,
+    member_number = excluded.member_number;
 
   return new;
 end;
@@ -232,7 +248,12 @@ create trigger on_auth_user_created
 after insert on auth.users
 for each row execute function public.handle_new_user();
 
+create trigger sync_public_profile
+after insert or update of name, avatar_url on public.profiles
+for each row execute function public.sync_public_profile();
+
 alter table public.profiles enable row level security;
+alter table public.public_profiles enable row level security;
 alter table public.receipts enable row level security;
 alter table public.receipt_logs enable row level security;
 alter table public.feed_events enable row level security;
@@ -248,6 +269,7 @@ revoke all on function public.prevent_profile_email_changes() from public;
 revoke all on function public.find_profile_by_email(text) from public;
 grant execute on function public.find_profile_by_email(text) to authenticated;
 revoke all on function public.handle_new_user() from public;
+revoke all on function public.sync_public_profile() from public;
 
 create policy "Users read own profile"
 on public.profiles for select
@@ -260,8 +282,23 @@ to authenticated
 using (id = auth.uid())
 with check (id = auth.uid());
 
-create policy "Receipt owners manage own receipts"
-on public.receipts for all
+create policy "Public profiles are readable by authenticated users"
+on public.public_profiles for select
+to authenticated
+using (true);
+
+create policy "Receipt owners read own receipts"
+on public.receipts for select
+to authenticated
+using (user_id = auth.uid());
+
+create policy "Receipt owners create own receipts"
+on public.receipts for insert
+to authenticated
+with check (user_id = auth.uid());
+
+create policy "Receipt owners update own receipts"
+on public.receipts for update
 to authenticated
 using (user_id = auth.uid())
 with check (user_id = auth.uid());
@@ -287,8 +324,26 @@ using (
   )
 );
 
-create policy "Receipt log owners manage own logs"
-on public.receipt_logs for all
+create policy "Receipt log owners read own logs"
+on public.receipt_logs for select
+to authenticated
+using (user_id = auth.uid());
+
+create policy "Receipt log owners create own logs"
+on public.receipt_logs for insert
+to authenticated
+with check (
+  user_id = auth.uid()
+  and exists (
+    select 1
+    from public.receipts r
+    where r.id = receipt_logs.receipt_id
+      and r.user_id = auth.uid()
+  )
+);
+
+create policy "Receipt log owners update own logs"
+on public.receipt_logs for update
 to authenticated
 using (user_id = auth.uid())
 with check (

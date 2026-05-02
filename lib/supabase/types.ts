@@ -29,6 +29,26 @@ export type Database = {
           created_at?: string;
         };
       };
+      public_profiles: {
+        Row: {
+          id: string;
+          name: string;
+          avatar_url: string | null;
+          member_number: number;
+        };
+        Insert: {
+          id: string;
+          name: string;
+          avatar_url?: string | null;
+          member_number: number;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          avatar_url?: string | null;
+          member_number?: number;
+        };
+      };
       receipts: {
         Row: {
           id: string;
@@ -199,18 +219,7 @@ export type Database = {
         };
       };
     };
-    Views: {
-      public_profiles: {
-        Row: {
-          id: string;
-          name: string;
-          avatar_url: string | null;
-          member_number: number;
-        };
-        Insert: never;
-        Update: never;
-      };
-    };
+    Views: Record<string, never>;
     Functions: {
       active_receipt_count: {
         Args: { target_user_id: string };
@@ -238,6 +247,10 @@ export type Database = {
         }[];
       };
       handle_new_user: {
+        Args: Record<PropertyKey, never>;
+        Returns: unknown;
+      };
+      sync_public_profile: {
         Args: Record<PropertyKey, never>;
         Returns: unknown;
       };
