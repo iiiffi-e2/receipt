@@ -233,18 +233,30 @@ create policy "Feed events follow visibility"
 on public.feed_events for select
 to authenticated
 using (
-  visibility = 'public'
-  or user_id = auth.uid()
-  or (
-    visibility = 'friends'
-    and exists (
-      select 1 from public.friendships f
-      where f.status = 'accepted'
-        and (
-          (f.requester_id = auth.uid() and f.recipient_id = feed_events.user_id)
-          or (f.recipient_id = auth.uid() and f.requester_id = feed_events.user_id)
+  exists (
+    select 1
+    from public.receipts r
+    where r.id = feed_events.receipt_id
+      and (
+        r.user_id = auth.uid()
+        or (
+          feed_events.visibility = 'public'
+          and r.visibility = 'public'
         )
-    )
+        or (
+          feed_events.visibility = 'friends'
+          and r.visibility in ('friends', 'public')
+          and exists (
+            select 1
+            from public.friendships f
+            where f.status = 'accepted'
+              and (
+                (f.requester_id = auth.uid() and f.recipient_id = r.user_id)
+                or (f.recipient_id = auth.uid() and f.requester_id = r.user_id)
+              )
+          )
+        )
+      )
   )
 );
 
