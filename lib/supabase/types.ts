@@ -199,7 +199,18 @@ export type Database = {
         };
       };
     };
-    Views: Record<string, never>;
+    Views: {
+      public_profiles: {
+        Row: {
+          id: string;
+          name: string;
+          avatar_url: string | null;
+          member_number: number;
+        };
+        Insert: never;
+        Update: never;
+      };
+    };
     Functions: {
       active_receipt_count: {
         Args: { target_user_id: string };
@@ -212,6 +223,15 @@ export type Database = {
       prevent_friendship_participant_changes: {
         Args: Record<PropertyKey, never>;
         Returns: unknown;
+      };
+      find_profile_by_email: {
+        Args: { search_email: string };
+        Returns: {
+          id: string;
+          name: string;
+          avatar_url: string | null;
+          member_number: number;
+        }[];
       };
     };
     Enums: {

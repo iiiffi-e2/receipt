@@ -85,6 +85,14 @@ create table public.feed_event_respects (
   unique (feed_event_id, user_id)
 );
 
+create view public.public_profiles as
+select
+  id,
+  name,
+  avatar_url,
+  member_number
+from public.profiles;
+
 create or replace function public.active_receipt_count(target_user_id uuid)
 returns integer
 language sql
@@ -128,6 +136,24 @@ begin
 end;
 $$;
 
+create or replace function public.find_profile_by_email(search_email text)
+returns table (
+  id uuid,
+  name text,
+  avatar_url text,
+  member_number integer
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.id, p.name, p.avatar_url, p.member_number
+  from public.profiles p
+  where p.email = search_email
+  limit 1;
+$$;
+
 create trigger enforce_three_active_receipts_insert
 before insert on public.receipts
 for each row execute function public.enforce_three_active_receipts();
@@ -147,10 +173,15 @@ alter table public.feed_events enable row level security;
 alter table public.friendships enable row level security;
 alter table public.feed_event_respects enable row level security;
 
-create policy "Profiles are readable by authenticated users"
+revoke all on public.public_profiles from public;
+grant select on public.public_profiles to authenticated;
+revoke all on function public.find_profile_by_email(text) from public;
+grant execute on function public.find_profile_by_email(text) to authenticated;
+
+create policy "Users read own profile"
 on public.profiles for select
 to authenticated
-using (true);
+using (id = auth.uid());
 
 create policy "Users insert own profile"
 on public.profiles for insert
