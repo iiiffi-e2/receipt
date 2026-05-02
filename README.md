@@ -18,6 +18,31 @@ Run the development server:
 npm run dev
 ```
 
+## Supabase
+
+Copy `.env.example` to `.env.local` and fill in the Supabase project values:
+
+```sh
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+OPENAI_API_KEY=
+AI_MODEL=gpt-4o-mini
+```
+
+Apply the initial database schema with the Supabase CLI:
+
+```sh
+npx supabase db push
+```
+
+For local development, start Supabase first and then apply migrations:
+
+```sh
+npx supabase start
+npx supabase db reset
+```
+
 Run verification:
 
 ```sh
