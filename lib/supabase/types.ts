@@ -28,6 +28,7 @@ export type Database = {
           member_number?: never;
           created_at?: string;
         };
+        Relationships: [];
       };
       public_profiles: {
         Row: {
@@ -48,6 +49,7 @@ export type Database = {
           avatar_url?: string | null;
           member_number?: number;
         };
+        Relationships: [];
       };
       receipts: {
         Row: {
@@ -95,6 +97,7 @@ export type Database = {
           start_date?: string;
           created_at?: string;
         };
+        Relationships: [];
       };
       receipt_logs: {
         Row: {
@@ -139,6 +142,7 @@ export type Database = {
           ai_review_reason?: string | null;
           created_at?: string;
         };
+        Relationships: [];
       };
       feed_events: {
         Row: {
@@ -174,6 +178,7 @@ export type Database = {
           ranking_metadata?: Json;
           created_at?: string;
         };
+        Relationships: [];
       };
       friendships: {
         Row: {
@@ -197,6 +202,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["friendship_status"];
           created_at?: string;
         };
+        Relationships: [];
       };
       feed_event_respects: {
         Row: {
@@ -217,6 +223,7 @@ export type Database = {
           user_id?: string;
           created_at?: string;
         };
+        Relationships: [];
       };
     };
     Views: Record<string, never>;

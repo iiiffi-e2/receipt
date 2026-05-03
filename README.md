@@ -30,7 +30,7 @@ OPENAI_API_KEY=
 AI_MODEL=gpt-4o-mini
 ```
 
-Apply the initial database schema with the Supabase CLI:
+Apply database migrations with the Supabase CLI (includes the `proofs` private Storage bucket for log photos):
 
 ```sh
 npx supabase db push
@@ -42,6 +42,8 @@ For local development, start Supabase first and then apply migrations:
 npx supabase start
 npx supabase db reset
 ```
+
+Migration `0002_proofs_storage.sql` creates the private `proofs` Storage bucket (user-scoped paths) used when logging photo proof.
 
 Database linting also requires the local Supabase Postgres instance to be running:
 
