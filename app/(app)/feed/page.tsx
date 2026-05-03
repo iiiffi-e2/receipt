@@ -51,7 +51,8 @@ export default async function FeedPage({ searchParams }: { searchParams: FeedSea
   }
 
   let filtered = eventRows;
-  if (tab === "missed") filtered = filtered.filter((e) => e.event_type === "missed");
+  if (tab === "missed")
+    filtered = filtered.filter((e) => e.event_type === "missed" || e.event_type === "streak_broken");
   if (tab === "friends") filtered = filtered.filter((e) => e.user_id !== user.id && friendIds.has(e.user_id));
 
   return (
