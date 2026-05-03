@@ -5,15 +5,19 @@ export function LogReceiptCard({
   receiptId,
   title,
   streak,
+  streakUnit,
   proofRequired,
   today
 }: {
   receiptId: string;
   title: string;
   streak: number;
+  streakUnit: "day" | "week";
   proofRequired: boolean;
   today: string;
 }) {
+  const streakNoun =
+    streakUnit === "week" ? (streak === 1 ? "week" : "weeks") : streak === 1 ? "day" : "days";
   return (
     <form action={logReceiptAction} className="space-y-4 border border-line p-4" encType="multipart/form-data">
       <input name="receiptId" type="hidden" value={receiptId} />
@@ -21,7 +25,9 @@ export function LogReceiptCard({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-2xl uppercase text-paper">{title}</h2>
-          <p className="text-xs uppercase tracking-ledger text-muted">Streak {streak}</p>
+          <p className="text-xs uppercase tracking-ledger text-muted">
+            Streak · {streak} {streakNoun}
+          </p>
         </div>
       </div>
       {proofRequired ? (

@@ -5,6 +5,13 @@ import { Button } from "@/components/ui/button";
 import { HistoryGrid } from "@/components/receipt/history-grid";
 import { ShareCard } from "@/components/receipt/share-card";
 
+function streakNoun(count: number, streakUnit: "day" | "week"): string {
+  if (streakUnit === "week") {
+    return count === 1 ? "week" : "weeks";
+  }
+  return count === 1 ? "day" : "days";
+}
+
 export function ReceiptDetail({
   title,
   categoryLine,
@@ -26,6 +33,7 @@ export function ReceiptDetail({
     last14Logged: number;
     last14Expected: number;
     consistency: number;
+    streakUnit: "day" | "week";
   };
   historyDays: HistoryDay[];
   proofPreviewUrl: string | null;
@@ -49,10 +57,17 @@ export function ReceiptDetail({
       </header>
 
       <section className="grid grid-cols-2 gap-3 text-sm text-bone">
-        <p>Streak: {summary.currentStreak}</p>
-        <p className="text-right">Best: {summary.bestStreak}</p>
+        <p>
+          Streak: {summary.currentStreak} {streakNoun(summary.currentStreak, summary.streakUnit)}
+        </p>
+        <p className="text-right">
+          Best: {summary.bestStreak} {streakNoun(summary.bestStreak, summary.streakUnit)}
+        </p>
         <p>
           Last 14: {summary.last14Logged}/{summary.last14Expected}
+          {summary.streakUnit === "week" ? (
+            <span className="mt-1 block text-xs text-muted">logs · weekly quota (window)</span>
+          ) : null}
         </p>
         <p className="text-right">Consistency: {summary.consistency}%</p>
       </section>
@@ -77,10 +92,10 @@ export function ReceiptDetail({
       <AiInsightsPanel insights={insights} />
 
       <ShareCard
-        bestStreak={`${summary.bestStreak} days`}
+        bestStreak={`${summary.bestStreak} ${streakNoun(summary.bestStreak, summary.streakUnit)}`}
         codeLine={share.codeLine}
         consistency={`${summary.consistency}%`}
-        currentStreak={`${summary.currentStreak} days`}
+        currentStreak={`${summary.currentStreak} ${streakNoun(summary.currentStreak, summary.streakUnit)}`}
         last14={`${summary.last14Logged} / ${summary.last14Expected}`}
         ownerLine={share.ownerLine}
         title={title}

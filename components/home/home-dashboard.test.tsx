@@ -38,7 +38,8 @@ describe("HomeDashboard", () => {
         currentStreak: 5,
         bestStreak: 10,
         last14Logged: 12,
-        last14Expected: 14
+        last14Expected: 14,
+        streakUnit: "day"
       }
     ];
     render(

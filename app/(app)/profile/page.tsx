@@ -133,7 +133,7 @@ export default async function ProfilePage() {
           <ul className="space-y-2">
             {(receipts ?? []).map((r) => {
               const logs = logsByReceipt.get(r.id) ?? [];
-              const { consistency, currentStreak } = summarizeReceiptLedger({
+              const { consistency, currentStreak, streakUnit } = summarizeReceiptLedger({
                 frequency_type: r.frequency_type,
                 frequency_target: r.frequency_target,
                 start_date: r.start_date,
@@ -148,7 +148,8 @@ export default async function ProfilePage() {
                   >
                     <span className="text-paper">{r.title}</span>
                     <span className="text-muted">
-                      {currentStreak}d · {consistency}%
+                      {currentStreak}
+                      {streakUnit === "week" ? "wk" : "d"} · {consistency}%
                     </span>
                   </Link>
                 </li>

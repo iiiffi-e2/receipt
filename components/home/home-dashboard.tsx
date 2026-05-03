@@ -13,6 +13,7 @@ export type HomeReceiptRow = {
   bestStreak: number;
   last14Logged: number;
   last14Expected: number;
+  streakUnit: "day" | "week";
 };
 
 export function HomeDashboard({
@@ -62,6 +63,7 @@ export function HomeDashboard({
             streak={primary.currentStreak}
             best={primary.bestStreak}
             last14={`${primary.last14Logged}/${primary.last14Expected}`}
+            streakUnit={primary.streakUnit}
             subtitle={primary.receipt.proof_required ? "Proof on log" : undefined}
           />
         ) : (
@@ -73,6 +75,7 @@ export function HomeDashboard({
             id={row.receipt.id}
             key={row.receipt.id}
             last14={`${row.last14Logged}/${row.last14Expected}`}
+            streakUnit={row.streakUnit}
             streak={row.currentStreak}
             best={row.bestStreak}
             subtitle={row.receipt.proof_required ? "Proof on log" : undefined}

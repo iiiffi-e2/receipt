@@ -1,6 +1,6 @@
 import { formatISO } from "date-fns";
 import { createClient } from "@/lib/supabase/server";
-import { getExpectedLogDates } from "@/lib/receipt-ledger/dates";
+import { isReceiptLogDueToday } from "@/lib/receipt-ledger/dates";
 import { summarizeReceiptLedger } from "@/lib/receipt-ledger/summary";
 import { LogReceiptCard } from "@/components/receipt/log-receipt-card";
 
@@ -35,22 +35,22 @@ export default async function LogPage() {
 
   const cards = (receipts ?? []).map((r) => {
     const logs = logsByReceipt.get(r.id) ?? [];
-    const expectedToDate = getExpectedLogDates({
+    const due = isReceiptLogDueToday({
       frequencyType: r.frequency_type,
       frequencyTarget: r.frequency_target,
       startDate: r.start_date,
-      endDate: today
+      today,
+      logs
     });
-    const due = expectedToDate.includes(today);
     const loggedToday = logs.some((l) => l.log_date === today && l.status === "logged");
-    const { currentStreak } = summarizeReceiptLedger({
+    const { currentStreak, streakUnit } = summarizeReceiptLedger({
       frequency_type: r.frequency_type,
       frequency_target: r.frequency_target,
       start_date: r.start_date,
       logs,
       today
     });
-    return { receipt: r, streak: currentStreak, due, loggedToday };
+    return { receipt: r, streak: currentStreak, streakUnit, due, loggedToday };
   });
 
   return (
@@ -64,7 +64,7 @@ export default async function LogPage() {
         {cards.length === 0 ? (
           <p className="text-sm text-bone">No active Receipts. Create one first.</p>
         ) : (
-          cards.map(({ receipt, streak, due, loggedToday }) => (
+          cards.map(({ receipt, streak, streakUnit, due, loggedToday }) => (
             <div key={receipt.id}>
               {!due ? (
                 <p className="border border-line p-4 text-sm text-bone">
@@ -79,6 +79,7 @@ export default async function LogPage() {
                   proofRequired={receipt.proof_required}
                   receiptId={receipt.id}
                   streak={streak}
+                  streakUnit={streakUnit}
                   title={receipt.title}
                   today={today}
                 />
