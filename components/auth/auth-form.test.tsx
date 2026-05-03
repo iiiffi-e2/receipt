@@ -1,6 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthForm } from "./auth-form";
+
+const mockIsSupabaseConfigured = vi.hoisted(() => vi.fn(() => true));
+
+vi.mock("@/lib/supabase/public-env", () => ({
+  isSupabaseConfigured: () => mockIsSupabaseConfigured()
+}));
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -21,8 +27,13 @@ vi.mock("@/lib/supabase/browser", () => ({
 }));
 
 describe("AuthForm", () => {
+  beforeEach(() => {
+    mockIsSupabaseConfigured.mockReturnValue(true);
+  });
+
   afterEach(() => {
     vi.clearAllMocks();
+    mockIsSupabaseConfigured.mockReturnValue(true);
   });
 
   it("creates accounts with name metadata and enters the app", async () => {
@@ -62,5 +73,13 @@ describe("AuthForm", () => {
     });
     expect(await screen.findByText("Invalid login credentials")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("shows setup instructions when Supabase env vars are missing", () => {
+    mockIsSupabaseConfigured.mockReturnValue(false);
+    render(<AuthForm />);
+
+    expect(screen.getByText(/Supabase is not configured in this environment/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
   });
 });
